@@ -11,7 +11,7 @@ export default function Header() {
         <header className="relative overflow-x-clip py-4 bg-white dark:bg-black">
             <nav className="container mx-auto px-4 flex flex-wrap items-center justify-between">
                 <figure className="flex items-center space-x-2">
-                    <Link href="/"><img src="/images/dinmaegler-logo.png" alt="Logo" className="w-40 sm:w-60 h-auto" /></Link>
+                    <Link href="/"><img src="/images/Dinmaegler-logo.png" alt="Logo" className="w-40 sm:w-60 h-auto" /></Link>
                 </figure>
                 <button
                     type="button"

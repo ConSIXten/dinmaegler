@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { FaRegHeart } from "react-icons/fa";
 import { homeImageUrl } from "../../lib/api/images";
@@ -15,21 +16,21 @@ export default function HomeCard({ home, showFavorite = false }) {
     const rooms = home.rooms.split("/")[0];
 
     return (
-        <article className="overflow-hidden rounded bg-white shadow-md">
-            <div className="relative">
-                <Link href={`/boliger/${home.slug}`}>
-                    <img
-                        src={homeImageUrl(home.thumbnail.path)}
-                        alt={home.address1}
-                        loading="lazy"
-                        className="h-40 w-full object-cover sm:h-44"
-                    />
-                </Link>
+        <article className="relative overflow-hidden rounded bg-white shadow-md">
+            <Link href={`/boliger/${home.slug}`} aria-label={home.address1} className="absolute inset-0 z-[1]" />
+            <div className="relative h-40 sm:h-44">
+                <Image
+                    src={homeImageUrl(home.thumbnail.path)}
+                    alt={home.address1}
+                    fill
+                    sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
+                    className="object-cover"
+                />
                 {showFavorite && (
                     <button
                         type="button"
                         aria-label="Tilføj til favoritter"
-                        className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-white text-xs text-[#162A41]"
+                        className="absolute right-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-white text-xs text-[#162A41]"
                     >
                         <FaRegHeart />
                     </button>

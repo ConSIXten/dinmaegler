@@ -1,6 +1,8 @@
 import { FaHome, FaHandHoldingUsd } from "react-icons/fa";
 import { getHomesCount } from "../../lib/api/homes";
 
+// [UDTRÆK-KOMPONENT] StatCard – ikon + tal + label, fx "4829 boliger solgt" (props: icon, value, label)
+// bruges af: About (denne fil)
 function StatCard({ icon, value, label }) {
     return (
         <div className="flex items-center gap-4">
@@ -15,8 +17,10 @@ function StatCard({ icon, value, label }) {
     );
 }
 
+// [UDTRÆK-KOMPONENT] About – billede + tekst + to StatCards (server-komponent: henter antal boliger)
+// TRÆK SAMMEN MED: StatCard (denne fil) · lib/api/homes.js (getHomesCount) · public/images/family-front.png · bruges af app/page.js
 export default async function About() {
-    const homesCount = await getHomesCount();
+    const homesCount = await getHomesCount(); // live antal fra API'et
 
     return (
         <section className="container mx-auto max-w-5xl px-4 py-12 md:py-16">

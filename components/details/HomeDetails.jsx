@@ -1,12 +1,14 @@
-import Image from "next/image";
-import { FaInstagram, FaLinkedinIn, FaPaperPlane, FaPhoneAlt, FaSkype } from "react-icons/fa";
 import { LuImage, LuLayers, LuMapPin } from "react-icons/lu";
-import { homeImageUrl } from "../../lib/api/images";
+import AgentCard from "../cards/AgentCard";
 import { FavoriteButton, ViewerTrigger } from "../viewer/HomeViewer";
+import { formatNumber } from "../../lib/format";
 
-const formatNumber = (value) => value.toLocaleString("da-DK");
+// [UDTRÆK-FUNKTION] kr – "Kr. 1.000" eller "-" hvis værdien mangler
+// bruges af: HomeDetails (denne fil) · bruger lib/format.js
 const kr = (value) => (value ? `Kr. ${formatNumber(value)}` : "-");
 
+// [UDTRÆK-KOMPONENT] FactColumn – kolonne med label/værdi-rækker (props: items = [[label, værdi], ...])
+// bruges af: HomeDetails (denne fil)
 function FactColumn({ items }) {
     return (
         <dl className="space-y-1.5 text-[11px]">
@@ -20,7 +22,10 @@ function FactColumn({ items }) {
     );
 }
 
+// [UDTRÆK-KOMPONENT] HomeDetails – adresse/pris-række, fakta i 3 kolonner, beskrivelse og mægler
+// TRÆK SAMMEN MED: FactColumn + kr (denne fil) · components/cards/AgentCard.jsx · components/viewer/HomeViewer.jsx (ViewerTrigger, FavoriteButton) · lib/format.js · app/boliger/[slug]/page.js
 export default function HomeDetails({ home }) {
+    // DATA: fakta grupperet i 3 kolonner – "-" hvis feltet mangler
     const columns = [
         [
             ["Boligareal", `${home.livingspace} m²`],
@@ -51,6 +56,7 @@ export default function HomeDetails({ home }) {
                             {home.postalcode} {home.city}
                         </p>
                     </div>
+                    {/* ikoner åbner overlay i hver sin visning; hjertet gemmer favorit */}
                     <div className="hidden items-center gap-5 text-2xl text-[#162A41] sm:flex">
                         <ViewerTrigger mode="images" label="Billeder">
                             <LuImage strokeWidth={1.25} />
@@ -66,6 +72,7 @@ export default function HomeDetails({ home }) {
                     <p className="text-xl font-medium text-[#162A41]">Kr. {formatNumber(home.price)}</p>
                 </div>
 
+                {/* én FactColumn pr. gruppe */}
                 <div className="mt-5 grid gap-6 sm:grid-cols-3">
                     {columns.map((items, i) => (
                         <FactColumn key={i} items={items} />
@@ -74,9 +81,11 @@ export default function HomeDetails({ home }) {
                 <p className="mt-4 text-center text-xs text-gray-500">...</p>
             </div>
 
+            {/* venstre: beskrivelse, højre: mægler (forholdet 1 : 1.37 matcher designet) */}
             <div className="mt-10 grid gap-10 md:grid-cols-[1fr_1.37fr] md:gap-[30px]">
                 <div>
                     <h2 className="text-base font-medium text-[#162A41]">Beskrivelse</h2>
+                    {/* API'et sender "\n" som tekst – gøres til rigtige linjeskift; whitespace-pre-line viser dem */}
                     <p className="mt-4 whitespace-pre-line text-xs leading-5 text-gray-700">
                         {home.description.replaceAll("\\n", "\n")}
                     </p>
@@ -85,34 +94,7 @@ export default function HomeDetails({ home }) {
                 {home.agent && (
                     <div className="min-w-0">
                         <h2 className="text-base font-medium text-[#162A41]">Ansvarlig mægler</h2>
-                        <div className="mt-4 flex flex-col gap-5 border border-gray-200 bg-white p-6 sm:flex-row">
-                            <div className="relative h-[167px] w-[167px] shrink-0">
-                                <Image
-                                    src={homeImageUrl(home.agent.image.path)}
-                                    alt={home.agent.name}
-                                    fill
-                                    sizes="167px"
-                                    className="object-cover"
-                                />
-                                <div className="absolute bottom-3 left-0 flex gap-4 bg-[#162A41] px-3 py-2 text-xs text-white">
-                                    <FaInstagram />
-                                    <FaLinkedinIn />
-                                    <FaSkype />
-                                </div>
-                            </div>
-                            <div className="min-w-0 self-center">
-                                <h3 className="text-sm font-medium text-[#162A41]">{home.agent.name}</h3>
-                                <p className="mt-1 text-xs text-gray-500">{home.agent.title}</p>
-                                <hr className="my-3 w-8 border-gray-300" />
-                                <p className="flex items-center gap-3 text-xs text-[#162A41]">
-                                    <FaPhoneAlt className="shrink-0" /> {home.agent.phone}
-                                </p>
-                                <p className="mt-2 flex items-center gap-3 text-xs text-[#162A41]">
-                                    <FaPaperPlane className="shrink-0" />
-                                    <span className="min-w-0 whitespace-nowrap">{home.agent.email}</span>
-                                </p>
-                            </div>
-                        </div>
+                        <AgentCard agent={home.agent} />
                     </div>
                 )}
             </div>

@@ -1,19 +1,23 @@
 import Link from "next/link";
 import { FaMapMarkerAlt, FaPaperPlane, FaPhoneAlt } from "react-icons/fa";
 
+// DATA: kontaktlinjer – href er valgfri (adressen er ikke et link)
 const contacts = [
     { icon: <FaPhoneAlt />, label: "Ring til os", value: "+45 7070 4000", href: "tel:+4570704000" },
     { icon: <FaPaperPlane />, label: "Send en mail", value: "4000@dinmaegler.com", href: "mailto:4000@dinmaegler.com" },
     { icon: <FaMapMarkerAlt />, label: "Butik", value: "Stændertorvet 78, 4000 Roskilde" },
 ];
 
+// DATA: hurtige links nederst
 const quickLinks = [
     { label: "Boliger til salg", href: "/boliger" },
-    { label: "Mæglere", href: "/#" },
+    { label: "Mæglere", href: "/maeglere" },
     { label: "Kontakt os", href: "/#" },
     { label: "Log ind / bliv bruger", href: "/#" },
 ];
 
+// [UDTRÆK-KOMPONENT] ContactItem – rund ikon-cirkel + lille label + værdi; bliver et link hvis href er sat
+// bruges af: Footer (denne fil) med listen contacts
 function ContactItem({ icon, label, value, href }) {
     const content = <p className="text-xs font-medium text-[#162A41]">{value}</p>;
 
@@ -30,6 +34,8 @@ function ContactItem({ icon, label, value, href }) {
     );
 }
 
+// [UDTRÆK-KOMPONENT] Footer – logo, kontaktkort, quick links og copyright-bjælke
+// TRÆK SAMMEN MED: contacts + quickLinks + ContactItem (denne fil) · public/images/Dinmaegler-logo.png · vises af app/layout.js
 export default function Footer() {
     return (
         <footer>
@@ -45,6 +51,7 @@ export default function Footer() {
 
                     <div className="mt-10 grid gap-8 md:grid-cols-[minmax(0,22rem)_1fr] md:gap-16">
                         <div className="bg-white p-6 shadow-md md:mb-8">
+                            {/* kontaktkortet: ContactItem pr. element i contacts */}
                             <ul className="flex flex-col gap-4">
                                 {contacts.map((contact) => (
                                     <ContactItem key={contact.label} {...contact} />
@@ -60,6 +67,7 @@ export default function Footer() {
                         <div className="flex flex-col justify-between gap-8 md:pb-8">
                             <div>
                                 <h2 className="text-base text-[#162A41]">Quick Links</h2>
+                                {/* ét link pr. element i quickLinks */}
                                 <ul className="mt-4 flex flex-col gap-3">
                                     {quickLinks.map((link) => (
                                         <li key={link.label}>

@@ -1,5 +1,6 @@
 import { FaClipboardCheck, FaMapMarkerAlt, FaUserCheck } from "react-icons/fa";
 
+// DATA: indholdet til de tre kort – ændr her i stedet for i markup
 const cards = [
     {
         icon: <FaClipboardCheck />,
@@ -18,6 +19,8 @@ const cards = [
     },
 ];
 
+// [UDTRÆK-KOMPONENT] InfoCard – ikon i firkant + overskrift + tekst (props: icon, title, text)
+// bruges af: InfoCards (denne fil)
 function InfoCard({ icon, title, text }) {
     return (
         <article className="flex gap-3">
@@ -30,10 +33,13 @@ function InfoCard({ icon, title, text }) {
     );
 }
 
+// [UDTRÆK-KOMPONENT] InfoCards – række med InfoCard lavet ud fra cards-listen
+// TRÆK SAMMEN MED: cards-listen + InfoCard (begge i denne fil) · bruges af app/page.js
 export default function InfoCards() {
     return (
         <section className="container mx-auto max-w-5xl px-4 pb-12">
             <div className="grid gap-8 border-t border-gray-200 pt-10 md:grid-cols-3">
+                {/* {...card} sender icon, title og text videre som props */}
                 {cards.map((card) => (
                     <InfoCard key={card.title} {...card} />
                 ))}

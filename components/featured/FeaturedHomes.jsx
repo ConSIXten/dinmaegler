@@ -2,8 +2,10 @@ import Link from "next/link";
 import HomeCard from "../cards/HomeCard";
 import { getHomes } from "../../lib/api/homes";
 
+// [UDTRÆK-KOMPONENT] FeaturedHomes – sektion med de 4 første boliger + knap til alle (server-komponent: henter selv data)
+// TRÆK SAMMEN MED: components/cards/HomeCard.jsx · lib/api/homes.js (getHomes) · bruges af app/page.js
 export default async function FeaturedHomes() {
-    const homes = await getHomes(4);
+    const homes = await getHomes(4); // kun 4 boliger
 
     return (
         <section className="bg-slate-50 py-12 md:py-16">
@@ -13,6 +15,7 @@ export default async function FeaturedHomes() {
                     There are many variations of passages of Lorem Ipsum available but the this in majority have suffered
                     alteration in some
                 </p>
+                {/* ét HomeCard pr. bolig; key hjælper React med at holde styr på listen */}
                 <div className="mt-10 grid gap-4 sm:grid-cols-2">
                     {homes.map((home) => (
                         <HomeCard key={home.id} home={home} />

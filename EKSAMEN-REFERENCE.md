@@ -1,6 +1,6 @@
 # Reference: Din Mægler – genskab og tilpas modulerne
 
-Alle filer herunder er kopieret **ordret** fra det fungerende projekt (Next.js 16, React 19, Tailwind 4, react-icons).
+Alle filer herunder er kopieret **ordret** fra det fungerende projekt (Next.js 16, React 19, Tailwind 4, react-icons, zod 4).
 Kommentarerne i koden forklarer hver kodeblok. `[UDTRÆK-KOMPONENT]` / `[UDTRÆK-FUNKTION]` markerer det, der kan trækkes ud, og `TRÆK SAMMEN MED` viser hvilke filer der skal med.
 
 ## Sådan bruger du filen
@@ -19,7 +19,8 @@ Kommentarerne i koden forklarer hver kodeblok. `[UDTRÆK-KOMPONENT]` / `[UDTRÆK
 | Svar-format | `fetchData` returnerer `(await res.json()).data` | ret hvis dit API ikke pakker svaret i `{ data }` |
 | Felter på en bolig | `home.address1`, `.price`, `.rooms`, `.thumbnail.path`, `.images[]`, `.agent` ... i `HomeCard`, `HomeDetails`, `DetailsHero`, `HomesBrowser` | dine feltnavne (søg efter `home.`) |
 | Felter på en mægler | `agent.name`, `.title`, `.phone`, `.email`, `.image.path` i `TeamCard`, `AgentCard` | dine feltnavne (søg efter `agent.`) |
-| Login/opret | `/auth/login`, `/auth/register` i `lib/api/auth.js`; svar `{ user: { name, accessToken, validUntil } }` | dine endpoints og svar-felter |
+| Valideringsregler | `lib/schemas.js` (zod): `loginSchema`, `registerSchema`, `subscribeSchema`, `messageSchema`, `sessionSchema` | dine felter, regler og danske fejlbeskeder |
+| Login/opret | `/auth/login`, `/auth/register` i `lib/api/auth.js`; svar `{ user: { name, accessToken, validUntil } }` (tjekkes af `sessionSchema`) | dine endpoints og svar-felter |
 | Cookies | `token` og `name` i `startSession`/`logout`/`getUserName` | dine navne |
 | Nyhedsbrev / kontakt | `/subscribers`, `/messages` med `{ email }` / `{ name, email, subject, message }` | dine endpoints og felter |
 | Fejlformat | `post()` i `lib/api/post.js` forstår `{ errors: { fieldErrors } }`, 401 og 5xx | tilpas til dit API's fejlformat |
@@ -28,7 +29,13 @@ Kommentarerne i koden forklarer hver kodeblok. `[UDTRÆK-KOMPONENT]` / `[UDTRÆK
 ## Tre mønstre (forstå disse, så er resten variationer)
 1. **Server-komponent der henter data** – `async function`, `await getHomes()`, send data som props til et kort (`FeaturedHomes`, `Team`, `About`, siderne).
 2. **Klient-komponent med state** – `"use client"` øverst, `useState`, `onChange`/`onClick` (`HomesBrowser`, `Header`, `HomeViewer`).
-3. **Formular + server action** – klient-komponent med `useActionState(action, {})` og `<form action={formAction}>`; action ligger i en `"use server"`-fil og kalder API'et via `post()` (`AuthForm`, `Newsletter`, `ContactForm`).
+3. **Formular + server action + zod** – klient-komponent med `useActionState(action, {})` og `<form action={formAction}>`; action ligger i en `"use server"`-fil, validerer med `parseForm(skema, formData)` og kalder derefter API'et via `post()` (`AuthForm`, `Newsletter`, `ContactForm`).
+
+## Validering med zod (kort)
+- Reglerne står ét sted: `lib/schemas.js`. Et skema beskriver felterne (`z.object({ email: z.email("besked"), ... })`); `.refine` bruges til regler på tværs af felter (fx password = bekræft password).
+- `parseForm(skema, formData)` returnerer `{ data }` eller `{ error, values }` (første fejl + det brugeren skrev, aldrig adgangskoder).
+- Server action: `const { data, error, values } = parseForm(skema, formData); if (error) return { error, ...values };` → først derefter `post(...)`.
+- HTML-attributter på inputfelter (`required`, `minLength`, `type="email"`) giver hurtigt svar i browseren; zod er det autoritative tjek på serveren.
 
 ## Typiske fejl
 - `"use cache"` kræver `cacheComponents: true` i `next.config.ts`.
@@ -37,6 +44,7 @@ Kommentarerne i koden forklarer hver kodeblok. `[UDTRÆK-KOMPONENT]` / `[UDTRÆK
 - JSX-kommentarer skal stå på egen linje som `{/* ... */}`, ellers kan de give et ekstra mellemrum.
 - Server actions: filen skal starte med `"use server"` og må kun eksportere async-funktioner.
 - I Next 16 er `params` et Promise: `const { slug } = await params`.
+- zod 4: `z.email("besked")` (ikke `z.string().email()`), fejl ligger i `result.error.issues[0].message`.
 
 ---
 
@@ -45,7 +53,7 @@ Kommentarerne i koden forklarer hver kodeblok. `[UDTRÆK-KOMPONENT]` / `[UDTRÆK
 **Pakker** (fra `package.json`):
 
 ```bash
-npm i next@16 react react-dom react-icons
+npm i next@16 react react-dom react-icons zod
 npm i -D tailwindcss @tailwindcss/turbopack
 ```
 
@@ -144,17 +152,18 @@ body {
 
 ---
 
-## A. Datalag (lib/)
+## A. Datalag og regler (lib/)
 
-**Formål:** al kontakt til API'et og små hjælpefunktioner. Alt andet bruger disse.
+**Formål:** al kontakt til API'et, valideringsreglerne og små hjælpefunktioner. Alt andet bruger disse.
 
 - `homes.js` – `fetchData` (GET), `getHomes`, `getHome`, `getHomesCount` (cachede med `"use cache"`).
 - `agents.js` – `getAgents`, `getAgent` (samme mønster; kopiér og byt ressourcenavn).
 - `images.js` – bygger billed-URL.
 - `post.js` – POST med danske fejlbeskeder (bruges af alle formularer).
+- `schemas.js` – **zod**-skemaer for alle formularer + `sessionSchema` + `parseForm`.
 - `format.js` – `formatNumber` (dansk tal). `validity.js` – dansk valideringspop-up. `session.js` – læser navn fra cookie.
 
-**ÆNDR:** `API_URL`, ressourcenavne (`/homes` → dit), billed-URL, `fieldNames` i `post.js` (felter → danske navne).
+**ÆNDR:** `API_URL`, ressourcenavne (`/homes` → dit), billed-URL, `fieldNames` i `post.js`, felter og regler i `schemas.js`.
 
 ### `lib/api/homes.js`
 
@@ -263,6 +272,47 @@ export async function post(path, body) {
     // valideringsfejl: { errors: { fieldErrors: { password: ["Too small ..."] } } } -> "Password skal være mindst 6 tegn"
     const fields = Object.entries(json.errors?.fieldErrors ?? {}).map(([f, m]) => fieldError(f, m[0]));
     return { error: fields.join(", ") || (res.status === 400 ? "Ugyldige oplysninger" : "Noget gik galt – prøv igen") }; // API'ets engelske tekst vises aldrig
+}
+```
+
+### `lib/schemas.js`
+
+```js
+import { z } from "zod";
+
+// ét sted for ALLE valideringsregler (zod) – bruges af server actions i lib/api/*.js
+// TRÆK SAMMEN MED (hele filen): npm i zod · lib/api/auth.js · lib/api/newsletter.js · lib/api/messages.js
+
+// DATA: genbrugte felt-regler med danske fejlbeskeder – ret teksterne her
+const email = z.email("Indtast en gyldig email");
+const name = z.string().trim().min(2, "Navn skal være mindst 2 tegn");
+const password = z.string().min(6, "Password skal være mindst 6 tegn");
+
+// [UDTRÆK-KOMPONENT] skemaer – ét pr. formular; z.object beskriver felterne, .refine tilføjer regler på tværs af felter
+export const loginSchema = z.object({ email, password: z.string().min(1, "Udfyld password") }); // login tjekker ikke længden
+export const registerSchema = z
+    .object({ name, email, password, confirm: z.string() })
+    .refine((d) => d.password === d.confirm, { message: "Adgangskoderne er ikke ens", path: ["confirm"] });
+export const subscribeSchema = z.object({ email });
+export const messageSchema = z.object({
+    name,
+    email,
+    subject: z.string().trim().min(2, "Emne skal være mindst 2 tegn"),
+    message: z.string().trim().min(2, "Besked skal være mindst 2 tegn"),
+    agent: z.string(), // sendes med som skjult felt
+});
+
+// [UDTRÆK-KOMPONENT] sessionSchema – tjekker at API'ets login-svar har den form vi forventer, før cookies sættes (kaster fejl hvis ikke)
+export const sessionSchema = z.object({ accessToken: z.string(), name: z.string(), validUntil: z.number() });
+
+// [UDTRÆK-FUNKTION] parseForm – validerer formData mod et skema
+// returnerer { data } (rensede værdier) eller { error: første fejlbesked, values: det brugeren skrev }
+// values indeholder aldrig adgangskoder, så de ikke sendes tilbage til formularen
+export function parseForm(schema, formData) {
+    const result = schema.safeParse(Object.fromEntries(formData));
+    if (result.success) return { data: result.data };
+    const values = Object.fromEntries([...formData].filter(([key]) => !/password|confirm|^\$/.test(key)));
+    return { error: result.error.issues[0].message, values };
 }
 ```
 
@@ -1661,11 +1711,11 @@ export function FavoriteButton({ className }) {
 
 ## F. Mæglere: liste og detalje med kontaktformular
 
-**Formål:** `/maeglere` (alle) og `/maeglere/[slug]` (profil + kontaktformular + sidebar). Formularen sender til `POST /messages`.
+**Formål:** `/maeglere` (alle) og `/maeglere/[slug]` (profil + kontaktformular + sidebar). Formularen valideres med `messageSchema` (zod) og sendes til `POST /messages`.
 
-**Afhænger af:** A, `AgentCard` (E), `TeamGrid`/`TeamCard` (C), `PageHero` (B).
+**Afhænger af:** A (inkl. `schemas.js`), `AgentCard` (E), `TeamGrid`/`TeamCard` (C), `PageHero` (B).
 
-**ÆNDR:** feltnavne i formularen og i `sendMessage` (API'et skal have `name`, `email`, `subject`, `message`), sidebarens tekster, hvordan modtager (`agent`) sendes med.
+**ÆNDR:** felter i formularen, `messageSchema` i `schemas.js` og `sendMessage` (API'et skal have `name`, `email`, `subject`, `message`), sidebarens tekster, hvordan modtager (`agent`) sendes med.
 
 ### `app/maeglere/page.js`
 
@@ -1870,13 +1920,16 @@ export default function ContactForm({ agent }) {
 "use server"; // koden kører kun på serveren
 
 import { post } from "./post";
+import { messageSchema, parseForm } from "../schemas";
 
-// [UDTRÆK-FUNKTION] sendMessage – server action til kontaktformularen: sender beskeden til API'et (POST /messages)
+// [UDTRÆK-FUNKTION] sendMessage – server action til kontaktformularen: zod tjekker felterne, derefter sendes beskeden til API'et (POST /messages)
 // returnerer { done: true } eller { error + de udfyldte felter, så teksten ikke går tabt }
 // API'et har ikke noget felt til modtageren, derfor sættes mægleren bag på emnet
-// TRÆK SAMMEN MED: lib/api/post.js (post + danske fejlbeskeder) · components/forms/ContactForm.jsx (bruger den som action)
+// TRÆK SAMMEN MED: lib/schemas.js (messageSchema + parseForm) · lib/api/post.js (post + danske fejlbeskeder) · components/forms/ContactForm.jsx (bruger den som action)
 export async function sendMessage(_, formData) {
-    const { name, email, subject, message, agent } = Object.fromEntries(formData);
+    const { data, error: invalid, values } = parseForm(messageSchema, formData);
+    if (invalid) return { error: invalid, ...values };
+    const { name, email, subject, message, agent } = data;
     const { error } = await post("/messages", { name, email, subject: `${subject} (til ${agent})`, message });
     return error ? { error, name, email, subject, message } : { done: true };
 }
@@ -1887,11 +1940,11 @@ export async function sendMessage(_, formData) {
 
 ## G. Login og opret bruger
 
-**Formål:** formular → server action → API → httpOnly-cookies. `AuthForm` er generisk (felter som data) og bruges af begge sider.
+**Formål:** formular → server action (zod-validering) → API → httpOnly-cookies. `AuthForm` er generisk (felter som data) og bruges af begge sider.
 
-**Afhænger af:** `post` + `validity` (A), `PageHero` (B). Header viser navn/log ud via `AuthLink` (B).
+**Afhænger af:** `post`, `schemas` og `validity` (A), `PageHero` (B). Header viser navn/log ud via `AuthLink` (B).
 
-**ÆNDR:** endpoints (`/auth/login`, `/auth/register`), felterne i `fields` på siderne, cookie-navne, hvad `startSession` læser fra svaret (`accessToken`, `name`, `validUntil`), redirect-mål (`redirect("/")`).
+**ÆNDR:** endpoints (`/auth/login`, `/auth/register`), `loginSchema`/`registerSchema`/`sessionSchema` i `schemas.js`, felterne i `fields` på siderne, cookie-navne, redirect-mål (`redirect("/")`).
 Social-knapperne er kun design (ingen funktion).
 
 ### `lib/api/auth.js`
@@ -1902,13 +1955,15 @@ Social-knapperne er kun design (ingen funktion).
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { post } from "./post";
+import { loginSchema, parseForm, registerSchema, sessionSchema } from "../schemas";
 
-// TRÆK SAMMEN MED (hele filen): lib/api/post.js (post + danske fejlbeskeder) · lib/session.js (læser cookien "name") · components/auth/AuthForm.jsx (bruger login/register)
+// TRÆK SAMMEN MED (hele filen): lib/schemas.js (zod-regler + parseForm) · lib/api/post.js (post + danske fejlbeskeder) · lib/session.js (læser cookien "name") · components/auth/AuthForm.jsx (bruger login/register)
 //   · components/header/AuthLink.jsx (bruger logout) · app/login/page.js + app/opret/page.js
 
-// [UDTRÆK-FUNKTION] startSession – gemmer token + navn i httpOnly-cookies (JS i browseren kan ikke læse dem)
+// [UDTRÆK-FUNKTION] startSession – tjekker API-svaret (zod) og gemmer token + navn i httpOnly-cookies (JS i browseren kan ikke læse dem)
 // bruges af: login (denne fil) · cookien "name" læses af lib/session.js
-async function startSession({ accessToken, name, validUntil }) {
+async function startSession(user) {
+    const { accessToken, name, validUntil } = sessionSchema.parse(user); // kaster fejl hvis API'ets svar har en anden form
     const jar = await cookies();
     const options = {
         httpOnly: true,
@@ -1924,18 +1979,20 @@ async function startSession({ accessToken, name, validUntil }) {
 // [UDTRÆK-FUNKTION] login – server action til AuthForm: (forrige state, formData) -> { error } eller redirect
 // bruger: post + startSession (denne fil) · bruges af app/login/page.js og register
 export async function login(_, formData) {
-    const { email, password } = Object.fromEntries(formData);
-    const { data, error } = await post("/auth/login", { email, password });
-    if (error) return { error, email }; // email returneres så feltet ikke tømmes
+    const { data: input, error: invalid, values } = parseForm(loginSchema, formData); // zod tjekker før API-kaldet
+    if (invalid) return { error: invalid, ...values };
+    const { data, error } = await post("/auth/login", input);
+    if (error) return { error, email: input.email }; // email returneres så feltet ikke tømmes
     await startSession(data.user);
     redirect("/"); // redirect kaster internt – derfor ikke i try/catch
 }
 
-// [UDTRÆK-FUNKTION] register – tjekker at passwords er ens, opretter brugeren og logger straks ind
+// [UDTRÆK-FUNKTION] register – zod tjekker felterne (inkl. at passwords er ens), opretter brugeren og logger straks ind
 // bruger: post + login (denne fil) · bruges af app/opret/page.js
 export async function register(_, formData) {
-    const { name, email, password, confirm } = Object.fromEntries(formData);
-    if (password !== confirm) return { error: "Adgangskoderne er ikke ens", name, email }; // tjek FØR API-kald
+    const { data: input, error: invalid, values } = parseForm(registerSchema, formData);
+    if (invalid) return { error: invalid, ...values }; // tjek FØR API-kald
+    const { name, email, password } = input; // confirm sendes ikke til API'et
     const { error } = await post("/auth/register", { name, email, password });
     if (error) return { error, name, email };
     return login(_, formData);
@@ -2132,11 +2189,11 @@ export default function OpretPage() {
 
 ## H. Nyhedsbrev
 
-**Formål:** blåt bånd med emailfelt der tilmelder i API'et og viser en tak-besked.
+**Formål:** blåt bånd med emailfelt der valideres (`subscribeSchema`), tilmelder i API'et og viser en tak-besked.
 
-**Afhænger af:** `post` + `validity` (A). Placeres på forsiden (`app/page.js`, modul C).
+**Afhænger af:** `post`, `schemas` og `validity` (A). Placeres på forsiden (`app/page.js`, modul C).
 
-**ÆNDR:** endpoint (`/subscribers`), tekster, farve.
+**ÆNDR:** endpoint (`/subscribers`), `subscribeSchema`, tekster, farve.
 
 ### `lib/api/newsletter.js`
 
@@ -2144,12 +2201,15 @@ export default function OpretPage() {
 "use server"; // koden kører kun på serveren
 
 import { post } from "./post";
+import { parseForm, subscribeSchema } from "../schemas";
 
-// [UDTRÆK-FUNKTION] subscribe – server action til nyhedsbrevet: tilmelder emailen i API'et (POST /subscribers)
+// [UDTRÆK-FUNKTION] subscribe – server action til nyhedsbrevet: zod tjekker emailen, derefter tilmeldes den i API'et (POST /subscribers)
 // returnerer { done: true } eller { error } – bruges som action i components/newsletter/Newsletter.jsx
-// TRÆK SAMMEN MED: lib/api/post.js (post + danske fejlbeskeder)
+// TRÆK SAMMEN MED: lib/schemas.js (subscribeSchema + parseForm) · lib/api/post.js (post + danske fejlbeskeder)
 export async function subscribe(_, formData) {
-    const { error } = await post("/subscribers", { email: formData.get("email") });
+    const { data: input, error: invalid } = parseForm(subscribeSchema, formData);
+    if (invalid) return { error: invalid };
+    const { error } = await post("/subscribers", input);
     return error ? { error } : { done: true };
 }
 ```
@@ -2219,5 +2279,5 @@ export default function Newsletter() {
 - [ ] `npm run build` kører uden fejl
 - [ ] Forside viser data fra dit API
 - [ ] Liste → klik på kort → detaljeside (slug i URL'en)
-- [ ] Login/opret/nyhedsbrev/kontakt giver danske fejlbeskeder og virker mod dit API
+- [ ] Login/opret/nyhedsbrev/kontakt giver danske fejlbeskeder (zod) og virker mod dit API
 - [ ] Alle `ÆNDR`-punkter er rettet, og ubrugte moduler er fjernet (inkl. imports)
